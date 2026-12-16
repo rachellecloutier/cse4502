@@ -41,3 +41,38 @@ Quick-reference guide mapping every  assignment and project notebook to its data
 * **Key Implementations Inside:**
   * **Part 1 (ConvNet from Scratch, Ch. 8.2):** `keras.Input(shape=(218, 178, 3))` $\rightarrow$ `Rescaling(1./255)` $\rightarrow$ 5 stacked `Conv2D` (`32, 64, 128, 256, 256`) + `MaxPooling2D` blocks $\rightarrow$ `Flatten()` $\rightarrow$ `Dense(1, activation="sigmoid")` with `binary_crossentropy` (`test_acc`: `0.935`).
   * **Data Augmentation:** `Sequential([RandomFlip("horizontal
+  * **Part 2 (VGG16, Ch. 8.3.1 & 8.3.2):** Fast feature extraction without augmentation, followed by fine-tuning top convolutional blocks to reach ~94% accuracy.
+  * **Callbacks & Plots:** `ModelCheckpoint(filepath="convnet_from_scratch.keras", save_best_only=True, monitor="val_loss")` and `matplotlib` accuracy/loss curves.
+
+### 4. HW7 — NLP Word Embeddings & Sequence Models on IMDB
+* **Dataset & Setup:**
+  * Raw IMDB movie reviews (`aclImdb_v1.tar.gz`), pre-trained GloVe vectors (`glove.6B.zip`), and `positive.txt` / `negative.txt` word lists (`L_pos`, `L_neg`).
+* **Key Implementations Inside:**
+  * **Embedding Quality Metric:** Custom function measuring intra-cluster closeness vs. inter-cluster separation between `L_pos` and `L_neg` in embedding space.
+  * **Three Embedding Comparisons:**
+    1. Frozen pre-trained **GloVe** embedding.
+    2. **Dense embedding** (GloVe initialized + jointly trained with a Dense classifier).
+    3. **LSTM embedding** (GloVe initialized + jointly trained with an LSTM classifier).
+  * **Final Classifier:** Stacks an `LSTM` layer + `Conv1D` layer + `Dropout` using the best embedding to hit **>90% test accuracy**.
+
+### 5. HW8 — Autoencoders, Clustering & Semi-Supervised Learning on MNIST
+* **Dataset & Goal:** MNIST ($28 \times 28 \times 1$, `55,000` train / `5,000` val / `10,000` test), achieving **>92.5% test accuracy** while manually labeling **only 100 images**.
+* **Key Implementations Inside:**
+  * **Convolutional Autoencoder (`latent_dim = 64`):**
+    * **Encoder:** `Input(28, 28, 1)` $\rightarrow$ `Dropout(0.5)` $\rightarrow$ `Conv2D(32, strides=2)` $\rightarrow$ `Conv2D(64, strides=2)` $\rightarrow$ `Flatten()` $\rightarrow$ `Dense(64, name='latent_vector')`.
+    * **Decoder:** `Input(64)` $\rightarrow$ `Dense(3136)` $\rightarrow$ `Reshape((7, 7, 64))` $\rightarrow$ `Conv2DTranspose(64, strides=2)` $\rightarrow$ `Conv2DTranspose(32, strides=2)` $\rightarrow$ `Conv2DTranspose(1, activation='sigmoid')`.
+    * Compiled with `loss='mse'`, `optimizer='adam'`, and `EarlyStopping(patience=20, restore_best_weights=True)`.
+  * **K-Means & Label Propagation:**
+    * Runs `KMeans(n_clusters=100)` on `x_train_encoded` (`(55000, 64)`) to pick the 100 closest representative digits (`np.argmin(x_digits_dist, axis=0)`).
+    * Plots distance-to-centroid percentiles and propagates labels to the closest `percentile_closest = 50`% of samples in each cluster (`27,530` labeled samples).
+  * **Dual-Branch Y-Network CNN:** Two identical `Conv2D` + `BatchNormalization` + `MaxPooling2D` + `Dropout` branches merged via `layers.concatenate([x, y])` $\rightarrow$ `Dense(512)` $\rightarrow$ `Dense(64)` $\rightarrow$ `Dense(10, activation='softmax')`.
+
+### 6. Final Project — 52-Class Playing Card Classifier
+* **Dataset & Pipeline:**
+  * `cards` dataset (`train`: `7,509` images, `valid`: `260`, `test`: `260`, `52` classes, resized to `(160, 160)`, `batch_size=64`).
+  * Optimized `tf.data` pipeline: `.cache().shuffle(1000).prefetch(buffer_size=tf.data.AUTOTUNE)`.
+* **Key Implementations Inside:**
+  * **Mixed Precision:** `mixed_precision.set_global_policy("mixed_float16")` with `dtype="float32"` on the final `Dense(52, activation="softmax")` output layer.
+  * **Architecture:** 5 convolutional blocks (`32` $\rightarrow$ `64` $\rightarrow$ `128` $\rightarrow$ `256` $\rightarrow$ `512` filters, `use_bias=False` before `BatchNormalization()`, increasing `Dropout` from `0.15` to `0.35`) $\rightarrow$ `Dense(512, kernel_regularizer=regularizers.l2(1e-4))` $\rightarrow$ `Dropout(0.5)` $\rightarrow$ `Dense(52)`.
+  * **Loss:** `sparse_categorical_crossentropy` (integer class labels) with `Adam(learning_rate=1.5e-3)`.
+```[cite: 1, 2, 3, 4, 5, 6]
